@@ -181,7 +181,7 @@ export const KitCustomizerScreen: React.FC<KitCustomizerScreenProps> = ({
                 <h2 className="font-display text-3xl font-extrabold text-white">{selectedTeam.name}</h2>
               </div>
               <p className="text-xs text-slate-400 mt-1.5">
-                O uniforme personalizado é aplicado imediatamente no jogador em pixel art, no escudo e nas partidas em todos os modos (Jogo Rápido, Artilheirinho, Treino e Carreira).
+                O uniforme personalizado é aplicado imediatamente na bolinha do jogador, no escudo e nas partidas em todos os modos (Jogo Rápido, Artilheirinho, Treino e Carreira).
               </p>
               <div className="mt-4 flex flex-wrap justify-center sm:justify-start gap-3">
                 <button

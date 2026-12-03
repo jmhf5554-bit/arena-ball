@@ -1,5 +1,4 @@
 import { KitConfig, Team } from '../types/game';
-import { getPlayerFaceSpec } from '../data/playerFaces';
 
 function drawMiniShieldPath(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, team: Team) {
   ctx.beginPath();
@@ -386,15 +385,6 @@ export function drawMiniTeamCrest(
   ctx.restore();
 }
 
-function hashString(str: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
 function colorBrightness(hex: string): number {
   const clean = hex.replace('#', '');
   if (clean.length !== 6) return 128;
@@ -403,14 +393,6 @@ function colorBrightness(hex: string): number {
   const b = parseInt(clean.slice(4, 6), 16);
   return (r * 299 + g * 587 + b * 114) / 1000;
 }
-
-const SKIN_TONES: { base: string; shade: string }[] = [
-  { base: '#F7CAA0', shade: '#DDA372' },
-  { base: '#E8B182', shade: '#C68857' },
-  { base: '#C68642', shade: '#9F6226' },
-  { base: '#8D5524', shade: '#6A3B14' },
-  { base: '#5E381E', shade: '#412310' },
-];
 
 export function drawPlayerDisc(
   ctx: CanvasRenderingContext2D,
@@ -435,7 +417,7 @@ export function drawPlayerDisc(
   }
 ) {
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
 
   const isGK = Boolean(options?.isGoalkeeper);
   const isHuman1 = Boolean(options?.isHuman);
@@ -443,334 +425,225 @@ export function drawPlayerDisc(
   const isControlled = isHuman1 || isHuman2;
   const hasBall = Boolean(options?.hasBall);
   const kickGlow = options?.kickGlow ?? 0;
-  const isKicking = kickGlow > 0.16;
   const kickAngle = options?.kickAngle ?? 0;
-  const vx = options?.vx ?? 0;
-  const vy = options?.vy ?? 0;
-  const speed = Math.hypot(vx, vy);
-  const animTime = options?.animTime ?? performance.now() * 0.001;
 
-  // Facing left (-1) or right (+1)
-  const facing: 1 | -1 =
-    Math.abs(vx) > 10 ? (vx >= 0 ? 1 : -1) : Math.cos(kickAngle) >= 0 ? 1 : -1;
-
-  // Pixel grid scale tied cleanly to collision radius
-  const p = Math.max(1.7, radius * 0.142);
-  const ox = Math.round(x);
-  const oy = Math.round(y);
-
-  const px = (col: number, row: number, w: number, h: number, color: string) => {
-    const cx = facing === 1 ? col : -(col + w);
-    const x1 = Math.round(ox + cx * p);
-    const y1 = Math.round(oy + row * p);
-    const x2 = Math.round(ox + (cx + w) * p);
-    const y2 = Math.round(oy + (row + h) * p);
-    ctx.fillStyle = color;
-    ctx.fillRect(x1, y1, Math.max(1, x2 - x1), Math.max(1, y2 - y1));
-  };
-
-  // Researched real player face (or deterministic fallback)
-  const seedKey = `${options?.team?.id || ''}:${options?.playerName || label}:${isGK ? 'gk' : 'fp'}`;
-  const seed = hashString(seedKey);
-  const face = getPlayerFaceSpec(options?.playerName, label, isGK, seedKey);
-  const skin = SKIN_TONES[face.skin] || SKIN_TONES[1];
-  const hairStyle = face.hairStyle;
-  const hairColor = face.hairColor;
-
-  // Ground diagonal pixel shadow (like Pixel Cup Soccer)
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
-  const shY = Math.round(oy + 5.1 * p);
-  ctx.fillRect(Math.round(ox - 3.6 * p), shY, Math.round(8.2 * p), Math.max(2, Math.round(2.1 * p)));
-  ctx.fillRect(Math.round(ox - 2.4 * p), Math.round(shY - 0.7 * p), Math.round(5.6 * p), Math.max(2, Math.round(3.2 * p)));
-
-  // Ball carrier / controlled player segmented turf ring
-  if (isControlled || hasBall) {
-    const ringColor = hasBall && !isControlled ? '#FACC15' : isHuman2 ? '#FACC15' : '#22D3EE';
-    ctx.save();
-    ctx.strokeStyle = ringColor;
-    ctx.lineWidth = Math.max(2.2, p * (hasBall ? 1.15 : 0.95));
-    const rx = radius * (hasBall ? 1.02 : 0.92);
-    const ry = radius * (hasBall ? 0.52 : 0.46);
-    const ringY = oy + 4.8 * p;
-    for (let s = 0; s < 4; s++) {
-      const startA = s * (Math.PI / 2) + (hasBall ? 0.12 : 0.22);
-      const endA = (s + 1) * (Math.PI / 2) - (hasBall ? 0.12 : 0.22);
-      ctx.beginPath();
-      ctx.ellipse(ox, ringY, rx, ry, 0, startA, endA);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  // Crisp kick flash arc in direction of kick
-  if (kickGlow > 0.04) {
-    ctx.save();
-    ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(1, 0.55 + kickGlow * 0.45)})`;
-    ctx.lineWidth = Math.max(2.5, p * 1.15);
-    ctx.lineCap = 'square';
-    ctx.beginPath();
-    ctx.arc(ox, oy, radius + 3.5, kickAngle - 0.85, kickAngle + 0.85);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Run animation cycle
-  const isMoving = speed > 14;
-  const runCycle = isMoving ? Math.sin(animTime * 15 + (seed % 7)) : 0;
-  const stride = isMoving ? (runCycle > 0.35 ? 1 : runCycle < -0.35 ? -1 : 0) : 0;
-  const bob = isMoving && Math.abs(runCycle) > 0.55 ? -0.65 : isKicking ? -0.8 : 0;
-
-  // Colors for jersey, shorts & socks
-  const jerseyPrimary = isGK
+  const primary = isGK
     ? colorBrightness(kit.primaryColor) > 175
       ? '#16A34A'
       : '#FACC15'
     : kit.primaryColor;
-  const jerseySecondary = isGK
-    ? '#18181B'
-    : kit.secondaryColor;
-  const shortsColor = isGK
-    ? '#18181B'
-    : colorBrightness(kit.primaryColor) > 195
-      ? '#1E293B'
-      : kit.secondaryColor === kit.primaryColor
-        ? '#F8FAFC'
-        : colorBrightness(kit.secondaryColor) > 165
-          ? '#F8FAFC'
-          : '#0F172A';
-  const sockColor = isGK ? '#FACC15' : kit.primaryColor;
-  const handColor = isGK ? '#FDE047' : skin.base;
-  const outline = '#0B0B0D';
+  const secondary = isGK ? '#18181B' : kit.secondaryColor;
+  const textCol = isGK
+    ? colorBrightness(primary) > 165
+      ? '#09090B'
+      : '#FFFFFF'
+    : kit.textColor;
 
-  // ---------------- BACK LEG ----------------
-  const backLegShiftX = isKicking ? -1.4 : -stride * 1.35;
-  const backLegLiftY = isKicking ? 0.2 : stride < 0 ? -0.7 : 0;
-  const bLx = -2.2 + backLegShiftX;
-  const bLy = 1.6 + bob + backLegLiftY;
-  // Outline
-  px(bLx - 0.6, bLy - 0.5, 2.7, 4.8, outline);
-  // Shorts leg
-  px(bLx, bLy, 1.6, 1.4, shortsColor);
-  // Calf + Sock + Cleat
-  px(bLx, bLy + 1.4, 1.4, 0.7, skin.shade);
-  px(bLx, bLy + 2.1, 1.4, 1.2, sockColor);
-  px(bLx - 0.2, bLy + 3.2, 2.1, 0.9, '#111827');
+  // Soft ground shadow
+  ctx.save();
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + radius * 0.24, radius * 1.02, radius * 0.96, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 
-  // ---------------- BACK ARM ----------------
-  const armSwing = isKicking ? -1.5 : stride * 1.1;
-  const bAx = -3.8 + armSwing * 0.6;
-  const bAy = -3.0 + bob;
-  px(bAx - 0.5, bAy - 0.5, 2.2, 4.0, outline);
-  px(bAx, bAy, 1.2, 1.4, jerseyPrimary);
-  px(bAx, bAy + 1.4, 1.1, 1.0, skin.shade);
-  px(bAx - 0.1, bAy + 2.3, 1.3, 1.0, handColor);
-
-  // ---------------- FRONT LEG (OR KICKING VOLLEY LEG) ----------------
-  const fLx = isKicking ? 1.8 : 0.6 + stride * 1.35;
-  const fLy = isKicking ? 0.3 + bob : 1.6 + bob + (stride > 0 ? -0.7 : 0);
-  if (isKicking) {
-    // Extended kicking leg (Pixel Cup volley pose!)
-    px(fLx - 0.6, fLy - 0.5, 4.4, 3.0, outline);
-    px(fLx, fLy, 1.6, 1.5, shortsColor);
-    px(fLx + 1.5, fLy + 0.1, 0.8, 1.3, skin.base);
-    px(fLx + 2.1, fLy, 1.1, 1.4, sockColor);
-    px(fLx + 2.9, fLy - 0.3, 1.2, 1.8, '#FFFFFF');
-  } else {
-    px(fLx - 0.6, fLy - 0.5, 2.7, 4.8, outline);
-    px(fLx, fLy, 1.6, 1.4, shortsColor);
-    px(fLx, fLy + 1.4, 1.4, 0.7, skin.base);
-    px(fLx, fLy + 2.1, 1.4, 1.2, sockColor);
-    px(fLx - 0.1, fLy + 3.2, 2.2, 0.9, '#0F172A');
-    px(fLx + 0.9, fLy + 3.3, 0.9, 0.5, '#F8FAFC');
+  // Possession glow ring when carrying the ball
+  if (hasBall) {
+    ctx.save();
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = Math.max(2.5, radius * 0.16);
+    ctx.shadowColor = 'rgba(250, 204, 21, 0.75)';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(x, y, radius + 4.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
-  // ---------------- TORSO / JERSEY ----------------
-  const tx = -2.8 + (isKicking ? -0.4 : 0);
-  const ty = -3.6 + bob;
-  // Black pixel outline
-  px(tx - 0.6, ty - 0.6, 6.8, 6.2, outline);
-  // Base jersey fill
-  px(tx, ty, 5.6, 5.0, jerseyPrimary);
+  // Controlled player outer ring + aiming chevron
+  if (isControlled) {
+    const ctrlColor = isHuman2 ? '#FACC15' : '#22D3EE';
+    ctx.save();
+    ctx.strokeStyle = ctrlColor;
+    ctx.lineWidth = Math.max(2.2, radius * 0.13);
+    ctx.beginPath();
+    ctx.arc(x, y, radius + (hasBall ? 8 : 4.2), 0, Math.PI * 2);
+    ctx.stroke();
 
-  // Kit pattern pixel details
+    // Crisp direction pointer around ring
+    const pointerDist = radius + (hasBall ? 11.5 : 7.5);
+    const px = x + Math.cos(kickAngle) * pointerDist;
+    const py = y + Math.sin(kickAngle) * pointerDist;
+    const perpX = -Math.sin(kickAngle);
+    const perpY = Math.cos(kickAngle);
+    const tip = 4.8;
+    const base = 3.5;
+    ctx.fillStyle = ctrlColor;
+    ctx.beginPath();
+    ctx.moveTo(px + Math.cos(kickAngle) * tip, py + Math.sin(kickAngle) * tip);
+    ctx.lineTo(px + perpX * base, py + perpY * base);
+    ctx.lineTo(px - perpX * base, py - perpY * base);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Kick flash arc
+  if (kickGlow > 0.04) {
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(1, 0.45 + kickGlow * 0.55)})`;
+    ctx.lineWidth = Math.max(2.8, radius * 0.18);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(x, y, radius + 5.5, kickAngle - 0.85, kickAngle + 0.85);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Main circular bolinha body (clipped with kit pattern)
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.clip();
+
+  ctx.fillStyle = primary;
+  ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+
   if (!isGK) {
     if (kit.pattern === 'vertical_stripes') {
-      px(tx + 0.9, ty, 1.2, 5.0, jerseySecondary);
-      px(tx + 3.4, ty, 1.2, 5.0, jerseySecondary);
+      ctx.fillStyle = secondary;
+      const w = radius * 0.38;
+      ctx.fillRect(x - radius * 0.65, y - radius, w, radius * 2);
+      ctx.fillRect(x + radius * 0.27, y - radius, w, radius * 2);
     } else if (kit.pattern === 'horizontal_hoops') {
-      px(tx, ty + 1.3, 5.6, 1.2, jerseySecondary);
-      px(tx, ty + 3.5, 5.6, 1.0, jerseySecondary);
+      ctx.fillStyle = secondary;
+      const h = radius * 0.38;
+      ctx.fillRect(x - radius, y - radius * 0.62, radius * 2, h);
+      ctx.fillRect(x - radius, y + radius * 0.24, radius * 2, h);
     } else if (kit.pattern === 'halves') {
-      px(tx + 2.8, ty, 2.8, 5.0, jerseySecondary);
+      ctx.fillStyle = secondary;
+      ctx.fillRect(x, y - radius, radius, radius * 2);
     } else if (kit.pattern === 'sash') {
-      px(tx + 0.2, ty + 0.2, 1.6, 1.5, jerseySecondary);
-      px(tx + 1.5, ty + 1.5, 1.6, 1.5, jerseySecondary);
-      px(tx + 2.8, ty + 2.8, 1.6, 1.5, jerseySecondary);
-      px(tx + 4.0, ty + 3.8, 1.4, 1.2, jerseySecondary);
+      ctx.strokeStyle = secondary;
+      ctx.lineWidth = radius * 0.48;
+      ctx.beginPath();
+      ctx.moveTo(x - radius * 1.15, y + radius * 1.15);
+      ctx.lineTo(x + radius * 1.15, y - radius * 1.15);
+      ctx.stroke();
     } else if (kit.pattern === 'double_border') {
-      px(tx, ty + 1.8, 5.6, 1.3, jerseySecondary);
+      ctx.strokeStyle = secondary;
+      ctx.lineWidth = radius * 0.24;
+      ctx.beginPath();
+      ctx.arc(x, y, radius * 0.72, 0, Math.PI * 2);
+      ctx.stroke();
     }
   } else {
-    // GK chest stripe
-    px(tx, ty + 1.6, 5.6, 1.3, jerseySecondary);
-  }
-  // Collar & subtle back shading
-  px(tx + 1.8, ty, 2.0, 0.8, isGK ? '#FFFFFF' : jerseySecondary);
-  px(tx, ty + 4.2, 5.6, 0.8, 'rgba(0,0,0,0.18)');
-
-  // Shorts waistband
-  px(tx, ty + 4.9, 5.6, 0.9, shortsColor);
-
-  // ---------------- FRONT ARM ----------------
-  const fAx = 2.0 - armSwing * 0.5 + (isKicking ? -0.4 : 0);
-  const fAy = -3.1 + bob + (isKicking ? -0.7 : 0);
-  px(fAx - 0.5, fAy - 0.5, 2.2, 4.1, outline);
-  px(fAx, fAy, 1.3, 1.5, jerseyPrimary);
-  px(fAx + 0.1, fAy + 1.5, 1.1, 1.0, skin.base);
-  px(fAx, fAy + 2.4, 1.4, 1.1, handColor);
-
-  // ---------------- CHIBI PIXEL HEAD ----------------
-  const hx = -3.7 + (isKicking ? -0.5 : 0);
-  const hy = -11.4 + bob;
-  // Stepped rounded pixel outline
-  px(hx + 0.6, hy - 0.7, 6.4, 8.8, outline);
-  px(hx - 0.5, hy + 0.3, 8.6, 6.8, outline);
-
-  // Face skin fill
-  px(hx + 0.6, hy, 6.4, 7.4, skin.base);
-  px(hx + 0.2, hy + 1.0, 7.2, 5.4, skin.base);
-  // Subtle jaw / back-of-head shadow
-  px(hx + 0.2, hy + 5.7, 6.8, 1.3, skin.shade);
-  px(hx + 0.2, hy + 1.0, 1.1, 5.4, skin.shade);
-
-  // Expressive pixel eyes & eyebrows
-  px(hx + 2.8, hy + 2.3, 1.3, 0.6, '#18181B');
-  px(hx + 5.2, hy + 2.3, 1.3, 0.6, '#18181B');
-  px(hx + 2.9, hy + 3.2, 1.0, 1.9, '#111111');
-  px(hx + 5.3, hy + 3.2, 1.0, 1.9, '#111111');
-  px(hx + 3.6, hy + 3.4, 0.6, 0.8, '#FFFFFF');
-  px(hx + 6.0, hy + 3.4, 0.6, 0.8, '#FFFFFF');
-
-  // Facial Hair Layer (Beards / Goatees / Mustaches / Stubble)
-  const facialHair = face.facialHair || 'none';
-  const beardColor = face.beardColor || (hairColor === '#EAB308' || hairColor === '#FACC15' ? '#3E2312' : hairColor);
-  if (facialHair === 'full_beard') {
-    px(hx + 1.4, hy + 5.1, 5.4, 2.2, beardColor);
-    px(hx + 1.8, hy + 4.6, 1.1, 1.2, beardColor);
-    px(hx + 3.6, hy + 5.2, 1.8, 0.6, skin.base); // subtle mouth gap
-  } else if (facialHair === 'goatee') {
-    px(hx + 3.3, hy + 5.3, 2.3, 0.7, beardColor);
-    px(hx + 3.6, hy + 6.1, 1.9, 1.1, beardColor);
-  } else if (facialHair === 'mustache') {
-    px(hx + 3.3, hy + 5.2, 2.4, 0.8, beardColor);
-  } else if (facialHair === 'stubble') {
-    px(hx + 2.0, hy + 5.6, 4.4, 1.4, 'rgba(24,24,27,0.34)');
+    // Goalkeeper distinct horizontal band + inner ring
+    ctx.fillStyle = secondary;
+    ctx.fillRect(x - radius, y - radius * 0.2, radius * 2, radius * 0.4);
   }
 
-  // Hair layer
-  if (hairStyle === 'bald') {
-    px(hx + 2.2, hy + 0.5, 2.2, 0.8, '#FFF7ED');
-  } else if (hairStyle === 'buzz') {
-    px(hx + 0.4, hy - 0.3, 6.4, 1.4, outline);
-    px(hx + 0.7, hy + 0.1, 5.8, 1.3, hairColor);
-    px(hx + 0.3, hy + 1.2, 1.1, 2.1, hairColor);
-  } else if (hairStyle === 'curly_afro') {
-    px(hx - 0.6, hy - 1.2, 8.2, 2.6, outline);
-    px(hx - 1.2, hy + 0.2, 2.8, 4.6, outline);
-    px(hx - 0.1, hy - 0.7, 7.2, 2.3, hairColor);
-    px(hx - 0.7, hy + 0.6, 2.1, 3.8, hairColor);
-    if (face.hairHighlight) {
-      px(hx + 1.2, hy - 0.8, 1.4, 1.0, face.hairHighlight);
-      px(hx + 3.5, hy - 0.9, 1.5, 1.1, face.hairHighlight);
-      px(hx + 5.4, hy - 0.5, 1.2, 0.9, face.hairHighlight);
-    } else {
-      px(hx + 1.6, hy - 0.4, 1.8, 0.7, 'rgba(255,255,255,0.22)');
-    }
-  } else if (hairStyle === 'braids') {
-    px(hx - 0.4, hy - 0.9, 7.6, 2.2, outline);
-    px(hx + 0.1, hy - 0.4, 6.6, 1.8, hairColor);
-    px(hx - 1.0, hy + 1.0, 2.0, 4.4, outline);
-    px(hx - 0.6, hy + 1.3, 1.2, 3.8, hairColor);
-    px(hx - 1.3, hy + 3.2, 1.0, 2.2, face.hairHighlight || hairColor);
-    if (face.hairHighlight) {
-      px(hx + 2.2, hy - 0.4, 1.2, 0.9, face.hairHighlight);
-      px(hx + 4.4, hy - 0.3, 1.2, 0.9, face.hairHighlight);
-    }
-  } else if (hairStyle === 'ponytail') {
-    // Flowing top + tied ponytail in back
-    px(hx - 0.2, hy - 0.8, 7.2, 2.2, outline);
-    px(hx + 0.2, hy - 0.3, 6.4, 1.8, hairColor);
-    px(hx - 2.3, hy + 1.0, 2.5, 3.4, outline);
-    px(hx - 1.9, hy + 1.4, 1.9, 2.6, hairColor);
-    px(hx - 0.5, hy + 1.4, 0.6, 1.2, '#18181B');
-  } else if (hairStyle === 'spiky') {
-    px(hx + 0.2, hy - 1.2, 6.8, 2.2, outline);
-    px(hx + 0.8, hy - 1.7, 1.5, 1.2, outline);
-    px(hx + 3.2, hy - 1.9, 1.6, 1.4, outline);
-    px(hx + 5.4, hy - 1.4, 1.3, 1.1, outline);
-    px(hx + 0.4, hy - 0.4, 6.4, 1.8, hairColor);
-    px(hx + 1.0, hy - 1.1, 1.1, 1.0, face.hairHighlight || hairColor);
-    px(hx + 3.4, hy - 1.3, 1.2, 1.2, face.hairHighlight || hairColor);
-    px(hx + 0.2, hy + 0.8, 1.4, 2.8, hairColor);
-  } else if (hairStyle === 'side_part') {
-    px(hx + 0.2, hy - 0.7, 7.0, 2.1, outline);
-    px(hx + 0.4, hy - 0.2, 6.6, 1.8, hairColor);
-    px(hx + 0.2, hy + 1.0, 1.5, 3.2, hairColor);
-    px(hx + 4.8, hy + 1.0, 2.1, 0.9, hairColor);
-  } else {
-    // Classic short cut
-    px(hx + 0.2, hy - 0.6, 6.9, 2.0, outline);
-    px(hx + 0.5, hy - 0.1, 6.3, 1.6, hairColor);
-    px(hx + 0.2, hy + 1.1, 1.3, 2.9, hairColor);
+  // Spherical 3D glossy highlight & subtle bottom shade
+  const gloss = ctx.createRadialGradient(
+    x - radius * 0.34,
+    y - radius * 0.38,
+    radius * 0.08,
+    x,
+    y,
+    radius * 1.05
+  );
+  gloss.addColorStop(0, 'rgba(255, 255, 255, 0.32)');
+  gloss.addColorStop(0.5, 'rgba(255, 255, 255, 0.04)');
+  gloss.addColorStop(1, 'rgba(0, 0, 0, 0.28)');
+  ctx.fillStyle = gloss;
+  ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+
+  ctx.restore();
+
+  // Outer border of the bolinha
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.lineWidth = Math.max(2, radius * 0.13);
+  ctx.strokeStyle = isGK ? '#FFFFFF' : kit.borderColor || '#09090B';
+  ctx.stroke();
+
+  if (kit.pattern === 'double_border' && !isGK) {
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(2, radius - Math.max(2.5, radius * 0.17)), 0, Math.PI * 2);
+    ctx.lineWidth = Math.max(1.2, radius * 0.07);
+    ctx.strokeStyle = secondary;
+    ctx.stroke();
   }
 
-  // Headband accessory (e.g., Memphis Depay, Raphinha, Modric, Ronald Araujo)
-  if (face.headband) {
-    px(hx + 0.2, hy + 1.2, 6.9, 0.9, face.headband);
-  }
+  // Center label (jersey number or player initial)
+  const displayLabel = isGK ? 'GL' : label;
+  const fontSize = Math.max(10, Math.round(radius * (displayLabel.length >= 2 ? 0.84 : 0.98)));
+  ctx.font = `900 ${fontSize}px "Barlow Condensed", "Plus Jakarta Sans", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = Math.max(2.4, radius * 0.15);
+  ctx.strokeStyle = colorBrightness(textCol) > 150 ? 'rgba(9, 9, 11, 0.88)' : 'rgba(255, 255, 255, 0.85)';
+  ctx.strokeText(displayLabel, x, y + 1);
+  ctx.fillStyle = textCol;
+  ctx.fillText(displayLabel, x, y + 1);
 
-  // ---------------- CAPTAIN CROWN (PIXEL) ----------------
+  // Captain Crown above bolinha
+  let topY = y - radius;
   if (kit.showCrown && isHuman1 && !isGK) {
-    const cy = hy - 3.6;
-    px(-2.2, cy - 0.4, 4.4, 2.4, outline);
-    px(-1.7, cy + 0.5, 3.4, 1.1, '#FACC15');
-    px(-1.7, cy, 0.9, 0.8, '#FACC15');
-    px(-0.4, cy - 0.2, 0.9, 1.0, '#FACC15');
-    px(0.8, cy, 0.9, 0.8, '#FACC15');
+    const cw = radius * 0.72;
+    const ch = radius * 0.42;
+    const cy = topY - 4;
+    ctx.save();
+    ctx.fillStyle = '#FACC15';
+    ctx.strokeStyle = '#09090B';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(x - cw, cy);
+    ctx.lineTo(x - cw * 1.05, cy - ch);
+    ctx.lineTo(x - cw * 0.45, cy - ch * 0.45);
+    ctx.lineTo(x, cy - ch * 1.18);
+    ctx.lineTo(x + cw * 0.45, cy - ch * 0.45);
+    ctx.lineTo(x + cw * 1.05, cy - ch);
+    ctx.lineTo(x + cw, cy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    topY = cy - ch * 1.25;
   }
 
-  // ---------------- CONTROLLED CYAN / GOLD PIXEL TRIANGLE (▼) ----------------
-  let topOfSpriteY = Math.round(oy + (hy - 1.5) * p);
+  // Controlled player indicator triangle (▼)
   if (isControlled) {
     const triColor = isHuman2 ? '#FACC15' : '#22D3EE';
-    const triCenterY = Math.round(oy + (hy - (kit.showCrown && isHuman1 && !isGK ? 6.2 : 3.6)) * p);
-    const triW = Math.max(4, Math.round(p * 2.2));
-    const triH = Math.max(4, Math.round(p * 2.1));
-
+    const triTipY = topY - 5;
+    const triW = Math.max(4.5, radius * 0.34);
+    const triH = Math.max(4.5, radius * 0.32);
+    ctx.save();
     ctx.beginPath();
-    ctx.moveTo(ox - triW, triCenterY - triH);
-    ctx.lineTo(ox + triW, triCenterY - triH);
-    ctx.lineTo(ox, triCenterY);
+    ctx.moveTo(x - triW, triTipY - triH);
+    ctx.lineTo(x + triW, triTipY - triH);
+    ctx.lineTo(x, triTipY);
     ctx.closePath();
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2;
     ctx.strokeStyle = '#09090B';
     ctx.stroke();
     ctx.fillStyle = triColor;
     ctx.fill();
-    topOfSpriteY = triCenterY - triH - 3;
+    ctx.restore();
+    topY = triTipY - triH - 2;
   }
 
-  // ---------------- PLAYER NAME LABEL ----------------
+  // Player name label above bolinha
   if (options?.showName && options.playerName) {
-    const nameY = topOfSpriteY - 3;
+    const nameY = topY - 4;
     ctx.font = `800 11px "Barlow Condensed", "Plus Jakarta Sans", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
     ctx.lineWidth = 3.5;
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.92)';
-    ctx.strokeText(options.playerName, ox, nameY);
+    ctx.strokeText(options.playerName, x, nameY);
     ctx.fillStyle = isHuman1 ? '#67E8F9' : isHuman2 ? '#FDE047' : isGK ? '#FCD34D' : '#F8FAFC';
-    ctx.fillText(options.playerName, ox, nameY);
+    ctx.fillText(options.playerName, x, nameY);
   }
 
   ctx.restore();
@@ -784,47 +657,70 @@ export function drawSoccerBall(
   spinAngle: number
 ) {
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
 
-  const p = Math.max(1.5, radius / 4.5);
-  const ox = Math.round(x);
-  const oy = Math.round(y);
+  // Ground shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+  ctx.beginPath();
+  ctx.ellipse(x + 1.5, y + radius * 0.34, radius * 0.98, radius * 0.82, 0, 0, Math.PI * 2);
+  ctx.fill();
 
-  const bpx = (col: number, row: number, w: number, h: number, color: string) => {
-    const x1 = Math.round(ox + col * p);
-    const y1 = Math.round(oy + row * p);
-    const x2 = Math.round(ox + (col + w) * p);
-    const y2 = Math.round(oy + (row + h) * p);
-    ctx.fillStyle = color;
-    ctx.fillRect(x1, y1, Math.max(1, x2 - x1), Math.max(1, y2 - y1));
+  // Clip sphere for white leather & rotating pentagon patches
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.clip();
+
+  const ballGrad = ctx.createRadialGradient(
+    x - radius * 0.32,
+    y - radius * 0.35,
+    radius * 0.1,
+    x,
+    y,
+    radius * 1.05
+  );
+  ballGrad.addColorStop(0, '#FFFFFF');
+  ballGrad.addColorStop(0.65, '#F1F5F9');
+  ballGrad.addColorStop(1, '#94A3B8');
+  ctx.fillStyle = ballGrad;
+  ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+
+  const drawPentagon = (px: number, py: number, pr: number, rot: number) => {
+    ctx.fillStyle = '#18181B';
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const a = rot + (i * Math.PI * 2) / 5;
+      const vx = px + Math.cos(a) * pr;
+      const vy = py + Math.sin(a) * pr;
+      if (i === 0) ctx.moveTo(vx, vy);
+      else ctx.lineTo(vx, vy);
+    }
+    ctx.closePath();
+    ctx.fill();
   };
 
-  // Ground pixel shadow
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.40)';
-  ctx.fillRect(Math.round(ox - 3.2 * p), Math.round(oy + 3.8 * p), Math.round(7.2 * p), Math.max(2, Math.round(1.6 * p)));
+  const centerOffsetX = Math.cos(spinAngle) * radius * 0.28;
+  const centerOffsetY = Math.sin(spinAngle) * radius * 0.24;
+  drawPentagon(x + centerOffsetX, y + centerOffsetY, radius * 0.36, spinAngle);
 
-  // Pixelated stepped sphere outline (#09090B)
-  bpx(-3.2, -4.4, 6.4, 8.8, '#09090B');
-  bpx(-4.4, -3.2, 8.8, 6.4, '#09090B');
+  for (let i = 0; i < 4; i++) {
+    const a = spinAngle + (i * Math.PI) / 2;
+    drawPentagon(
+      x + Math.cos(a) * radius * 0.86,
+      y + Math.sin(a) * radius * 0.86,
+      radius * 0.3,
+      a
+    );
+  }
 
-  // White ball body
-  bpx(-2.6, -3.6, 5.2, 7.2, '#FFFFFF');
-  bpx(-3.6, -2.6, 7.2, 5.2, '#FFFFFF');
+  ctx.restore();
 
-  // Crisp pixel rim shading (bottom-right)
-  bpx(-2.2, 2.2, 4.8, 1.3, '#CBD5E1');
-  bpx(2.1, -1.8, 1.4, 4.2, '#CBD5E1');
-
-  // Rotating pixel pentagon patches
-  const shiftX = Math.cos(spinAngle) * 1.4;
-  const shiftY = Math.sin(spinAngle) * 1.2;
-  bpx(shiftX - 1.1, shiftY - 1.1, 2.2, 2.2, '#18181B');
-  const patch2X = Math.cos(spinAngle + 2.3) * 2.4;
-  const patch2Y = Math.sin(spinAngle + 2.3) * 2.2;
-  bpx(patch2X - 0.8, patch2Y - 0.8, 1.6, 1.6, '#27272A');
-  const patch3X = Math.cos(spinAngle - 2.1) * 2.4;
-  const patch3Y = Math.sin(spinAngle - 2.1) * 2.2;
-  bpx(patch3X - 0.8, patch3Y - 0.8, 1.6, 1.6, '#27272A');
+  // Crisp outer ring
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.lineWidth = Math.max(1.8, radius * 0.16);
+  ctx.strokeStyle = '#09090B';
+  ctx.stroke();
 
   ctx.restore();
 }

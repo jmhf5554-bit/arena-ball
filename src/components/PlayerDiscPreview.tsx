@@ -37,7 +37,7 @@ export const PixelPlayerSprite: React.FC<PlayerDiscPreviewProps> = ({
     canvas.width = size * dpr;
     canvas.height = size * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
     ctx.clearRect(0, 0, size, size);
 
     if (!transparent) {
@@ -61,8 +61,8 @@ export const PixelPlayerSprite: React.FC<PlayerDiscPreviewProps> = ({
     drawPlayerDisc(
       ctx,
       size / 2,
-      transparent ? size * 0.64 : size * 0.62,
-      transparent ? size * 0.29 : size * 0.19,
+      transparent ? size * 0.54 : size * 0.58,
+      transparent ? size * 0.31 : size * 0.23,
       kit,
       label,
       {
@@ -70,7 +70,7 @@ export const PixelPlayerSprite: React.FC<PlayerDiscPreviewProps> = ({
         isGoalkeeper,
         kickGlow: transparent ? 0 : 0.45,
         kickAngle: 0,
-        vx: transparent ? 0 : 25,
+        vx: 0,
         vy: 0,
         animTime: 0.4,
         playerName,
@@ -83,7 +83,7 @@ export const PixelPlayerSprite: React.FC<PlayerDiscPreviewProps> = ({
   return (
     <canvas
       ref={canvasRef}
-      style={{ width: size, height: size, imageRendering: 'pixelated' }}
+      style={{ width: size, height: size }}
       className={transparent ? 'pointer-events-none' : 'rounded-xl border border-emerald-500/25 shadow-inner'}
     />
   );

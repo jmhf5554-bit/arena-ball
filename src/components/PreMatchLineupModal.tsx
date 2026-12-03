@@ -389,7 +389,7 @@ export const PreMatchLineupModal: React.FC<PreMatchLineupModalProps> = ({
                           )}
                         </div>
 
-                        {/* Pixel-Art Player Token */}
+                        {/* Player Bolinha Token */}
                         <div
                           className={`relative w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center transition-transform ${
                             isSelected

@@ -3435,7 +3435,7 @@ export const MatchCanvas: React.FC<MatchCanvasProps> = ({
 
       const drawGoalNet = (gx: number, color: string, ripple: number, isLeft: boolean) => {
         ctx.save();
-        ctx.imageSmoothingEnabled = false;
+        ctx.imageSmoothingEnabled = true;
         const wobble = Math.sin(ripple * 24) * ripple * 4;
         ctx.fillStyle = isRocketArena ? (isLeft ? '#0EA5E9' : '#F97316') : 'rgba(15, 23, 42, 0.36)';
         ctx.globalAlpha = isRocketArena ? 0.32 : 0.72;
@@ -3520,26 +3520,13 @@ export const MatchCanvas: React.FC<MatchCanvasProps> = ({
       ctx.strokeRect(pitchX + pitchW - smallW, midY - smallH / 2, smallW, smallH);
 
       const penDist = Math.round(pitchW * 0.095);
-      if (isRocketArena) {
-        ctx.beginPath();
-        ctx.arc(pitchX + penDist, midY, 3.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(pitchX + pitchW - penDist, midY, 3.5, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        // Pixel Cup style crisp X penalty spots
-        const drawPixelPenaltyX = (px: number, py: number) => {
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fillRect(px - 4, py - 4, 3, 3);
-          ctx.fillRect(px + 1, py - 4, 3, 3);
-          ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
-          ctx.fillRect(px - 4, py + 1, 3, 3);
-          ctx.fillRect(px + 1, py + 1, 3, 3);
-        };
-        drawPixelPenaltyX(pitchX + penDist, midY);
-        drawPixelPenaltyX(pitchX + pitchW - penDist, midY);
-      }
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(pitchX + penDist, midY, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(pitchX + pitchW - penDist, midY, 3.5, 0, Math.PI * 2);
+      ctx.fill();
 
       ctx.beginPath();
       ctx.arc(pitchX + penDist, midY, Math.min(58, pitchH * 0.12), -0.92, 0.92);

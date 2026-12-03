@@ -341,7 +341,7 @@ export const PenaltyShootoutCanvas: React.FC<PenaltyShootoutCanvasProps> = ({
           }
           ctx.save();
           ctx.scale(dpr, dpr);
-          ctx.imageSmoothingEnabled = false;
+          ctx.imageSmoothingEnabled = true;
 
           // Grass stripes
           for (let i = 0; i < 8; i++) {
@@ -355,13 +355,11 @@ export const PenaltyShootoutCanvas: React.FC<PenaltyShootoutCanvasProps> = ({
           ctx.strokeRect(140, GOAL_Y, ARENA_W - 280, 390);
           ctx.strokeRect(GOAL_LEFT - 45, GOAL_Y, GOAL_RIGHT - GOAL_LEFT + 90, 145);
 
-          // Penalty spot & arc (pixel X)
+          // Penalty spot & arc
           ctx.fillStyle = '#FFFFFF';
-          ctx.fillRect(ARENA_W / 2 - 4, BALL_START_Y - 4, 3, 3);
-          ctx.fillRect(ARENA_W / 2 + 1, BALL_START_Y - 4, 3, 3);
-          ctx.fillRect(ARENA_W / 2 - 1.5, BALL_START_Y - 1.5, 3, 3);
-          ctx.fillRect(ARENA_W / 2 - 4, BALL_START_Y + 1, 3, 3);
-          ctx.fillRect(ARENA_W / 2 + 1, BALL_START_Y + 1, 3, 3);
+          ctx.beginPath();
+          ctx.arc(ARENA_W / 2, BALL_START_Y, 4.5, 0, Math.PI * 2);
+          ctx.fill();
           ctx.beginPath();
           ctx.arc(ARENA_W / 2, BALL_START_Y, 95, 0.25, Math.PI - 0.25);
           ctx.stroke();
