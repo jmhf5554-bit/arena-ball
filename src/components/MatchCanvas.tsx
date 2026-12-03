@@ -1551,7 +1551,9 @@ export const MatchCanvas: React.FC<MatchCanvasProps> = ({
       const goalMidY = geom.pitchY + geom.pitchH / 2;
 
       const canCarryBall =
-        !isRocketMode && !isArtilheirinho && config.settings.format !== 'penalty_shootout';
+        config.settings.format === '2v2' ||
+        config.settings.format === '3v3' ||
+        config.settings.format === '5v5';
 
       // Troca de jogador no J (ou botão TROCAR mobile)
       if (sim.switchJustPressed || touchSwitchPendingRef.current) {
@@ -2686,7 +2688,7 @@ export const MatchCanvas: React.FC<MatchCanvasProps> = ({
         const isThisCarrier = canCarryBall && sim.carrierDiscId === disc.id;
 
         if (
-          !isRocketMode &&
+          canCarryBall &&
           disc.passBuffer > 0 &&
           disc.kickCooldown <= 0 &&
           (isThisCarrier || dist <= disc.radius + ballR + 18)
@@ -4332,6 +4334,10 @@ export const MatchCanvas: React.FC<MatchCanvasProps> = ({
 
   const isRocketMode = config.settings.format === 'rocket_cars';
   const isArtilheirinhoMode = config.settings.format === 'artilheirinho';
+  const isTeamSwitchMode =
+    config.settings.format === '2v2' ||
+    config.settings.format === '3v3' ||
+    config.settings.format === '5v5';
   const isLocal2P =
     config.settings.format === 'local_2p' ||
     (isRocketMode && config.rocketMatchMode === 'local_2p') ||
@@ -4467,7 +4473,7 @@ export const MatchCanvas: React.FC<MatchCanvasProps> = ({
               <Flame className="w-4 h-4 mb-0.5" />
               NITRO
             </button>
-          ) : (
+          ) : isTeamSwitchMode ? (
             <>
               <button
                 onTouchStart={(e) => {
@@ -4502,7 +4508,7 @@ export const MatchCanvas: React.FC<MatchCanvasProps> = ({
                 PASSAR
               </button>
             </>
-          )}
+          ) : null}
           <button
             onTouchStart={(e) => {
               e.preventDefault();
@@ -4895,7 +4901,9 @@ export const MatchCanvas: React.FC<MatchCanvasProps> = ({
                     : 'W, A, S, D Dirigir · Shift / K Nitro · Espaço Impulso · Esc Pausar'
                   : config.settings.format === 'local_2p'
                     ? 'J1: WASD + Espaço · J2: Setas + Enter/L · Esc Pausar'
-                    : `W, A, S, D Mover · J Trocar · K Passe · Espaço Chutar${
+                    : `W, A, S, D Mover${
+                        isTeamSwitchMode ? ' · J Trocar · K Passe' : ''
+                      } · Espaço Chutar${
                         isTrainingSolo || config.settings.format === 'training_1v1' ? ' · R Resetar Bola' : ''
                       } · Esc Pausar`}
               </div>

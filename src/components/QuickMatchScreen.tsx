@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -160,6 +160,9 @@ export const QuickMatchScreen: React.FC<QuickMatchScreenProps> = ({
     'libertadores_final' | 'sulamericana_final' | 'friendly' | 'penalty_shootout'
   >('friendly');
   const [playMode, setPlayMode] = useState<'1v1' | '2v2' | '5v5' | 'local_2p'>(initialFormat);
+  useEffect(() => {
+    setPlayMode(initialFormat);
+  }, [initialFormat]);
   const [player1Name, setPlayer1Name] = useState('Jogador 1');
   const [player2Name, setPlayer2Name] = useState('Jogador 2');
   const [homeLeague, setHomeLeague] = useState<LeagueId>('brasileirao');

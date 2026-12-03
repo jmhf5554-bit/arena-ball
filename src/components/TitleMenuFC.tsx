@@ -97,7 +97,7 @@ export const TitleMenuFC: React.FC<TitleMenuFCProps> = ({
       onSelect: () => {
         soundEngine.unlock();
         soundEngine.playClick();
-        onNavigate('QUICK_MATCH', '5v5');
+        onNavigate('QUICK_MATCH', '1v1');
       },
     },
     {
